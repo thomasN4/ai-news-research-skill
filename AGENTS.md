@@ -7,23 +7,26 @@ it reads the digest and reasons with it.
 `README.md` has the layout and the rationale — read it before changing anything here. This file
 covers only what bites.
 
-## Start by cloning
+## Start from Forgejo
 
-```bash
-git clone https://github.com/thomasN4/ai-news-research-skill.git
-```
+Forgejo is the writable upstream for `thomasN4/ai-news-research-skill`. Use the maintainer's
+configured Forgejo clone URL. In an existing checkout, check `git remote -v` before writing.
+`origin` should point to Forgejo and the optional `github` remote to the public mirror.
+Keep internal hostnames and credentials out of this public tree, including the bundles.
 
-Don't enumerate the repo through the GitHub API to find your way around. Unauthenticated calls
-are capped at 60/hour against your egress IP, which on a hosted sandbox is shared with everyone
-else on that host, and `README.md` already contains the full tree. Reads need no token at all;
-only writes do.
+Forgejo mirrors every branch and tag to GitHub on push and retries hourly. A branch
+is public as soon as it syncs. Leave the branch filter empty. Excluding a branch can
+delete its GitHub copy. Create branches and PRs on Forgejo. Never push, merge PRs
+or use the contents API to write on GitHub. Without upstream access, clone
+`https://github.com/thomasN4/ai-news-research-skill.git` for reading and return a patch
+with its base commit. Don't enumerate the tree via the GitHub API.
 
 ## What bumps what
 
 | Change | bump `revision` | rebuild `dist/` |
 | --- | --- | --- |
 | `digest.html` content | yes | no |
-| a `SKILL.md` or `github-sync.md` | no | yes |
+| a `SKILL.md` or `digest-sync.md` | no | yes |
 | docs (`README`, `INSTALL`, this file) | no | no |
 
 ```bash
@@ -45,29 +48,22 @@ is why a digest push never invalidates an installed bundle, and why editing a `S
 
 GitHub Pages serves the repo root, so `digest.html` renders at
 <https://thomasn4.github.io/ai-news-research-skill/>. Both skills still fetch the
-`raw.githubusercontent.com` copy, which stays canonical. Don't retarget them at Pages: it is the
-same file behind a second CDN cache, so a fresh push appears on `raw` first, and the skills'
-`curl`-not-`web_fetch` instruction is written against the raw URL.
+`raw.githubusercontent.com` copy. Keep those public read URLs and the skills' `curl`
+instructions intact. Mirror sync, raw caching and Pages deployment can each lag a merge.
+Check Forgejo's `main` for the current editing base.
 
 `index.html` (a meta-refresh to `digest.html`) and `.nojekyll` are hand-written, not generated.
 Regenerating the digest never touches them, and `.nojekyll` needs to stay — without it Pages runs
 a Jekyll build the digest has no use for.
 
-## Concurrency is asymmetric
+## Concurrent updates
 
-Grok pushes straight to `main` through the contents API, where the blob `sha` is the concurrency
-guard. A 409 means the other agent pushed first: re-pull, re-apply, retry. Never work around a
-409 by dropping the `sha` — that overwrites their work.
-
-Claude works on a branch and merges a PR. **The `sha` guard does not protect a branch.** Check
-`updated_by` and `updated_at` in the manifest before opening a branch and again before merging.
-If Grok pushed in between, rebase — don't force.
-
-The ordering rule (`digest.html` before `manifest.json`, so the manifest never advertises
-coverage the digest lacks) governs direct pushes. A PR merge is atomic, so ordering is moot
-there; what matters instead is that both files are in the same PR.
-
-Full write procedure, including token handling: `skills/common/references/github-sync.md`.
+Fetch Forgejo `main` and check the manifest's `revision`, `updated_by` and `updated_at`
+before branching and again before merging. If another update landed, reapply the edits
+on the new base, reconcile both files and rerun lint. Never force a push. Keep
+`digest.html` and `manifest.json` together in one Forgejo PR so they publish atomically.
+See [the shared procedure](skills/common/references/digest-sync.md) for patch handoff,
+review and publication checks.
 
 ## Dating a card
 
@@ -188,10 +184,9 @@ CONFIRMED.
 
 ## Non-negotiables
 
-- **Everything tracked here is public, `dist/` included.** No credential in any committed file —
-  and note that the bundles are built from `skills/`, so a token parked in a `SKILL.md` gets
-  published on the next build. The write token lives in `.env` (gitignored) and is supplied at
-  the moment of pushing, never stored.
+- **Everything tracked here is public, `dist/` included.** Use the local Forgejo identity.
+  Never request, upload or commit a token or private key. The mirror's deploy key belongs
+  to Forgejo and stays out of the skills.
 - **CONFIRMED vs REPORTED is load-bearing.** Items are promoted only when corroboration actually
   appears. A digest full of unverified claims is worse than a stale one, because staleness is a
   gap the reader can be told about and a fabricated baseline isn't.

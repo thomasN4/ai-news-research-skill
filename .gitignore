@@ -1,8 +1,7 @@
-# the real token, and any variant of it
+# Keep local credentials out of both repositories.
 .env
 .env.*
-!.env.example
 
-# github-sync.md has you save push.py locally
+# Python
 __pycache__/
 *.pyc

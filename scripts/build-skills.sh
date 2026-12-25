@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Assemble the installable skill bundles in dist/ from skills/.
 #
-# Each bundle gets the agent's own SKILL.md plus the shared github-sync.md. The digest
+# Each bundle gets the agent's own SKILL.md plus the shared digest-sync.md. The digest
 # is deliberately not bundled — both skills fetch it from the raw URL — so a digest
-# push never invalidates these zips. Rerun this only when a SKILL.md or github-sync.md
+# push never invalidates these zips. Rerun this only when a SKILL.md or digest-sync.md
 # changes.
 #
 # The archive root must be a folder named ai-news-research, matching the `name:` in the
@@ -20,7 +20,7 @@ for agent in claude grok; do
 
   mkdir -p "$stage/ai-news-research/references"
   cp "$repo/skills/$agent/ai-news-research/SKILL.md" "$stage/ai-news-research/"
-  cp "$repo/skills/common/references/github-sync.md" "$stage/ai-news-research/references/"
+  cp "$repo/skills/common/references/digest-sync.md" "$stage/ai-news-research/references/"
 
   # zip records mtimes, so without this a rebuild produces different bytes for
   # identical content and dirties dist/ on every run. Fixed stamp = reproducible zip.
@@ -28,7 +28,7 @@ for agent in claude grok; do
 
   # Extension is per-agent and load-bearing. Claude's bundle is a skill: the web app
   # only offers its "save skill" button for a `.skill` file, including when an agent
-  # hands the bundle back in-chat at the end of the github-sync.md procedure. Grok has
+  # hands the bundle back in-chat at the end of the digest-sync.md procedure. Grok has
   # no skill uploader — its bundle is just a download container the user unzips — so
   # naming it `.skill` would imply an install path that doesn't exist. Both are
   # ordinary zip archives; only the name differs.

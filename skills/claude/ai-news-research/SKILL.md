@@ -13,7 +13,7 @@ This is the asymmetric half of a shared resource. Grok runs the same digest from
 
 ## The shared digest
 
-Canonical copy, shared with Grok:
+Both skills read the same two files from the public GitHub mirror.
 
 - Digest: `https://raw.githubusercontent.com/thomasN4/ai-news-research-skill/main/digest.html`
 - Manifest: `https://raw.githubusercontent.com/thomasN4/ai-news-research-skill/main/manifest.json`
@@ -22,10 +22,8 @@ Canonical copy, shared with Grok:
 only accepts URLs that already appeared in the conversation (in a search result, or pasted by the
 user); a URL that appears only in this file does not qualify, so it rejects both URLs above with a
 `PERMISSIONS_ERROR` without ever making a request. That is a tool restriction, not an outage:
-`raw.githubusercontent.com` is reachable from the sandbox. `digest.html` is ~60 KB and grows by
-roughly a screenful of content every month it covers; only ~4 KB of that is CSS, so stripping the
-markup no longer buys you much. Read it selectively instead — the month sections are the unit, and
-a question about last week does not need February — rather than dumping the whole file into context.
+`raw.githubusercontent.com` is reachable from the sandbox. The digest grows every month.
+Read the month sections relevant to the question to keep the rest out of context.
 
 **Read order:**
 
@@ -34,11 +32,9 @@ a question about last week does not need February — rather than dumping the wh
 3. **For anything after `coverage_end`**, search the web. The digest only tells you where the story left off.
 4. **If the fetch fails**, retry once — and check first that the failure is a real one. A `PERMISSIONS_ERROR` from `web_fetch` means the wrong tool was used; retry with curl before concluding anything. If curl itself fails, say plainly that the shared digest is unreachable and work from web search alone — and do not reason about or forecast from post-cutoff events out of memory. Nothing is bundled here as a fallback, by design: an unavailable digest is a known gap you can tell the user about, while a remembered one is a fabricated baseline you can't.
 
-**Regenerating.** When the digest is more than ~2 weeks stale, or research turns up major events past `coverage_end`, offer to update it. Check `updated_at` in the manifest first — Grok may have pushed recently, in which case pull before writing. Preserve the instructional comment block, update the `coverage-end` meta tag and the visible patch label, add new months, and **fix existing cards in place** when they turn out wrong or stale, saying what changed in the commit message. Keep the CONFIRMED/REPORTED tagging honest; a regenerated digest full of unverified claims is worse than a stale one. Upgrade REPORTED items to CONFIRMED when corroboration has appeared, and remove anything resolved from the gaps box, which lists only what is still open. Then bump `revision`, set `updated_by` to `claude`, and update `coverage_end` and `updated_at` in the manifest.
+**Regenerating.** When the digest is more than ~2 weeks stale, or research turns up major events past `coverage_end`, offer to update it. Read `references/digest-sync.md` first and check the current manifest on the editing branch’s base. Preserve the instructional comment block, update the `coverage-end` meta tag and the visible patch label, add new months, and **fix existing cards in place** when they turn out wrong or stale, saying what changed in the commit message. Keep the CONFIRMED/REPORTED tagging honest; a regenerated digest full of unverified claims is worse than a stale one. Upgrade REPORTED items to CONFIRMED when corroboration has appeared, and remove anything resolved from the gaps box, which lists only what is still open. Then bump `revision`, set `updated_by` to `claude`, and refresh `updated_at` in the manifest. Advance `coverage_end` only for new coverage.
 
-**Pushing the update.** See `references/github-sync.md` for the contents-API write procedure. Both files (digest and manifest) go up in the same session so they don't drift apart. Writing the new digest to a local file and stopping there is not a substitute — the sandbox filesystem resets between sessions, so an unpushed change lasts only for the current conversation.
-
-**Credentials.** The write token is deliberately not in this bundle. Ask the user for it at the moment of pushing: they can paste it, or hand you the `.env` file described in `.env.example` at the repo root. Read `GH_TOKEN` from it without echoing the value.
+**Publishing.** Submit `digest.html` and `manifest.json` together in a Forgejo pull request. GitHub is a read-only mirror for this workflow. If you lack Forgejo access, return a patch and its base commit, or both edited files and the original manifest details. State that the changes are unpublished. Never ask for tokens, private keys or an uploaded `.env`.
 
 AI moves fast and the information environment around it is noisy: hype cycles, SEO farms, unverified benchmark claims, and announcements that break on X (which you cannot access directly). What follows is a methodology for getting to reliable answers anyway.
 
