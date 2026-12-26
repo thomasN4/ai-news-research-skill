@@ -1,0 +1,141 @@
+name: AI review
+
+# An advisory PR reviewer from review-bot (thomasN4/review-bot), pinned to
+# 1c5c68dbbb378ed60e48367be3c308806d1d353b. It runs the selected headless reviewer against the diff plus the
+# PR discussion and posts the result as a comment-review from the review-bot
+# account. Separate from CI on purpose: a flaky reviewer must never read as a
+# failed build, and it gates nothing.
+#
+# Installed by review-bot's install.sh; see its INSTALL.md for the secrets,
+# variables and runners this needs. Upgrade by re-running install.sh at a newer
+# review-bot commit: it moves every pin in this file at once and
+# leaves .forgejo/review-prompt.md, this repository's own instructions, alone.
+#
+# Why each review stage is its own job here: Forgejo 13 runs a called workflow
+# on the runner THIS file's job names and ignores the called jobs' own
+# `runs-on`. Only the Antigravity and Codex jobs may land on the `ai-review`
+# runner, the one with their persistent credentials mounted, so each is called
+# on its own.
+#
+# Repository variables (Settings -> Actions -> Variables), both optional:
+#   ENABLE_CI_REVIEW   `false` skips automated reviews; unset or `true` runs them.
+#   AI_REVIEWER        unset or `codex` (default), `agy`, or `claude`.
+# ENABLE_AI_REVIEW is the legacy fallback when ENABLE_CI_REVIEW is unset.
+
+on:
+  # pull_request_target loads this file from the base branch, so a PR cannot
+  # rewrite the job that receives review credentials, nor repoint the pin.
+  # No branch filter, so a stacked PR is reviewed too; prepare.yml's trusted
+  # revision rules are what make that safe.
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  # pull_request_target's ref is the base branch, so key by PR number or one PR
+  # would cancel another PR's in-flight review. The repository is in the key
+  # too: runners are shared at the owner level, and two repositories' PRs with
+  # the same number must not cancel each other's reviews.
+  group: review-${{ github.repository }}-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Select AI reviewer
+    # A title starting `WIP: ` is a draft; stripping the prefix is what marks
+    # a PR ready, and `edited` is in the trigger list so that stripping it is
+    # itself an event. The head-repo check keeps every review credential away
+    # from a fork's PR.
+    if: >-
+      (vars.ENABLE_CI_REVIEW || vars.ENABLE_AI_REVIEW) != 'false'
+      && !startsWith(github.event.pull_request.title, 'WIP:')
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    uses: thomasN4/review-bot/.review-bot/workflows/prepare.yml@1c5c68dbbb378ed60e48367be3c308806d1d353b
+    with:
+      review_bot_ref: 1c5c68dbbb378ed60e48367be3c308806d1d353b
+      review_bot_repository: thomasN4/review-bot
+      # A called workflow cannot read this repository's `vars`.
+      ai_reviewer: ${{ vars.AI_REVIEWER }}
+      workflow_file: .forgejo/workflows/review.yml
+    secrets:
+      review_bot_token: ${{ secrets.REVIEW_BOT_TOKEN }}
+
+  agy:
+    name: Gemini 4 Neon PR review
+    needs: prepare
+    if: needs.prepare.outputs.reviewed != 'true' && needs.prepare.outputs.reviewer == 'agy'
+    runs-on: ai-review
+    uses: thomasN4/review-bot/.review-bot/workflows/agy.yml@1c5c68dbbb378ed60e48367be3c308806d1d353b
+    with:
+      review_bot_ref: 1c5c68dbbb378ed60e48367be3c308806d1d353b
+      review_bot_repository: thomasN4/review-bot
+      trusted_sha: ${{ needs.prepare.outputs.trusted_sha }}
+      prompt_file: .forgejo/review-prompt.md
+      # Optional, Antigravity and Codex (see agy.yml and codex.yml): hosts the
+      # sandbox may download from, a script that installs a reader for them,
+      # and a script that writes extra CI context for the review. The context
+      # inputs also work on the claude job below, and so does network_hosts,
+      # as page fetches.
+      # network_hosts: arxiv.org *.copernicus.org
+      # setup_script: scripts/review-setup.sh
+      # context_script: scripts/review-context.sh
+      # context_description: The benchmark CI printed for the head and base commits
+    secrets:
+      review_bot_token: ${{ secrets.REVIEW_BOT_TOKEN }}
+
+  codex:
+    name: GPT-6.3 Astra PR review
+    needs: prepare
+    if: needs.prepare.outputs.reviewed != 'true' && needs.prepare.outputs.reviewer == 'codex'
+    runs-on: ai-review
+    uses: thomasN4/review-bot/.review-bot/workflows/codex.yml@1c5c68dbbb378ed60e48367be3c308806d1d353b
+    with:
+      review_bot_ref: 1c5c68dbbb378ed60e48367be3c308806d1d353b
+      review_bot_repository: thomasN4/review-bot
+      trusted_sha: ${{ needs.prepare.outputs.trusted_sha }}
+      prompt_file: .forgejo/review-prompt.md
+      # Accepts the same optional network_hosts, setup_script, context_script
+      # and context_description inputs as the agy job above.
+    secrets:
+      review_bot_token: ${{ secrets.REVIEW_BOT_TOKEN }}
+
+  claude:
+    name: Claude PR review
+    needs: prepare
+    if: needs.prepare.outputs.reviewed != 'true' && needs.prepare.outputs.reviewer == 'claude'
+    runs-on: ubuntu-latest
+    uses: thomasN4/review-bot/.review-bot/workflows/claude.yml@1c5c68dbbb378ed60e48367be3c308806d1d353b
+    with:
+      review_bot_ref: 1c5c68dbbb378ed60e48367be3c308806d1d353b
+      review_bot_repository: thomasN4/review-bot
+      trusted_sha: ${{ needs.prepare.outputs.trusted_sha }}
+      prompt_file: .forgejo/review-prompt.md
+      # Accepts the optional network_hosts (hosts the model may fetch pages
+      # from, with no sandbox behind it: see claude.yml), context_script and
+      # context_description inputs.
+    secrets:
+      review_bot_token: ${{ secrets.REVIEW_BOT_TOKEN }}
+      claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  post:
+    name: Post AI review
+    needs: [prepare, agy, codex, claude]
+    if: >-
+      always()
+      && needs.prepare.result == 'success'
+      && needs.prepare.outputs.reviewed != 'true'
+      && (
+        (needs.prepare.outputs.reviewer == 'agy' && needs.agy.result == 'success')
+        || (needs.prepare.outputs.reviewer == 'codex' && needs.codex.result == 'success')
+        || (needs.prepare.outputs.reviewer == 'claude' && needs.claude.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    uses: thomasN4/review-bot/.review-bot/workflows/post.yml@1c5c68dbbb378ed60e48367be3c308806d1d353b
+    with:
+      review_bot_ref: 1c5c68dbbb378ed60e48367be3c308806d1d353b
+      review_bot_repository: thomasN4/review-bot
+      reviewer: ${{ needs.prepare.outputs.reviewer }}
+      # Exactly one reviewer ran, and the skipped two have no outputs.
+      review_b64: ${{ needs.agy.outputs.review_b64 || needs.codex.outputs.review_b64 || needs.claude.outputs.review_b64 }}
+    secrets:
+      review_bot_token: ${{ secrets.REVIEW_BOT_TOKEN }}
