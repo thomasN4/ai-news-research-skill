@@ -1,0 +1,32 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the event commit
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          git init --quiet .
+          git fetch --quiet --no-tags --depth=1 "$REPOSITORY_URL" "$COMMIT_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+      - name: Install ShellCheck if missing
+        run: |
+          if ! command -v shellcheck >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install --yes --no-install-recommends shellcheck
+          fi
+      - name: Lint Markdown, HTML, shell scripts, and digest metadata
+        run: bash scripts/lint.sh

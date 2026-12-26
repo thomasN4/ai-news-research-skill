@@ -15,7 +15,7 @@ So: you are not primarily summarizing for a reader. You are producing verifiable
 
 ## The shared digest
 
-Canonical copy:
+Both skills read the same two files from the public GitHub mirror.
 
 - Digest: `https://raw.githubusercontent.com/thomasN4/ai-news-research-skill/main/digest.html`
 - Manifest: `https://raw.githubusercontent.com/thomasN4/ai-news-research-skill/main/manifest.json`
@@ -27,9 +27,9 @@ Canonical copy:
 3. **For anything after `coverage_end`**, search. The digest only marks where the story left off.
 4. **If the fetch fails**, retry once, then say plainly that the shared digest is unreachable and work from live search alone. Nothing is bundled as a fallback, by design — a stale copy presented as current is worse than a stated gap.
 
-**Writing to it.** When you've gathered X-sourced material that is durable and verified — a researcher's technical thread, a dispute with named parties, an announcement with no blog post yet — offer to append it. Check `updated_at` first; Claude may have pushed recently, in which case pull before writing. Preserve the instructional comment block, update the `coverage-end` meta tag and the visible patch label, add new months, **fix existing cards in place** when they turn out wrong or stale (saying what changed in the commit message), and tag every item CONFIRMED or REPORTED honestly. Then bump `revision`, set `updated_by` to `grok`, and update `coverage_end` and `updated_at` in the manifest. The write procedure is in the uploaded `github-sync.md`; push digest and manifest in the same session so they don't drift apart.
+**Writing to it.** When you've gathered X-sourced material that is durable and verified — a researcher's technical thread, a dispute with named parties, an announcement with no blog post yet — offer to append it. Read the uploaded `digest-sync.md` first and check the current manifest on the editing branch’s base. Preserve the instructional comment block, update the `coverage-end` meta tag and the visible patch label, add new months, **fix existing cards in place** when they turn out wrong or stale (saying what changed in the commit message), and tag every item CONFIRMED or REPORTED honestly. Then bump `revision`, set `updated_by` to `grok`, and refresh `updated_at` in the manifest. Advance `coverage_end` only for new coverage.
 
-**Credentials.** The write token is deliberately not in this bundle. Ask the user for it at the moment of pushing: they can paste it, or hand you the `.env` file described in `.env.example` at the repo root. Read `GH_TOKEN` from it without echoing the value.
+**Publishing.** Submit `digest.html` and `manifest.json` together in a Forgejo pull request. GitHub is a read-only mirror for this workflow. If you lack Forgejo access, return a patch and its base commit, or both edited files and the original manifest details. State that the changes are unpublished. Never ask for tokens, private keys or an uploaded `.env`.
 
 Don't write ephemera into it. Drive-by takes, engagement bait, and unresolved rumors cost more downstream than they're worth.
 

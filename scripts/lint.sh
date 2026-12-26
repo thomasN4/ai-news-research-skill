@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the same checks locally and in GitHub Actions.
+# Run the same checks locally, on Forgejo and on the GitHub mirror.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

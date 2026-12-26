@@ -16,8 +16,13 @@ https://raw.githubusercontent.com/thomasN4/ai-news-research-skill/main/manifest.
 https://raw.githubusercontent.com/thomasN4/ai-news-research-skill/main/digest.html
 ```
 
-A token is only needed to *push* an updated digest — see [`.env.example`](.env.example). Skip
-that entirely if you just want the read side working.
+Forgejo publishes `main` to GitHub. Both skills can propose updates without credentials.
+Sessions with upstream access use a Forgejo pull request. Other sessions return a patch
+for a maintainer to apply. Never upload a token or `.env` file to either platform.
+
+**Upgrading from the GitHub writer version?** Replace the Claude skill or both Grok
+Workspace files and update the Workspace instructions below. Remove the old
+`github-sync.md` from the Workspace. The public read URLs are unchanged.
 
 ---
 
@@ -27,7 +32,7 @@ that entirely if you just want the read side working.
    "Download raw file" button, not "Save page as".
 2. In Claude, go to **Customize → Skills**, click **+**, then **+ Create skill → Upload a skill**.
    (On older builds this lives at **Settings → Capabilities → Skills**.)
-3. Pick the zip. Claude reads the `SKILL.md` inside and shows you a summary of what it does.
+3. Pick the `.skill` file. Claude reads the `SKILL.md` inside and shows you a summary of what it does.
 4. The skill appears in your list as a toggle. Leave it on; it activates by itself when a
    question matches its description.
 
@@ -42,7 +47,7 @@ digest, before answering.
   `zip -r out.zip ai-news-research`.
 - **The Claude bundle is named `.skill`.** That extension is what makes the web app's "save
   skill" button appear, including when Claude hands you a rebuilt bundle in-chat after running
-  the `github-sync.md` procedure. If the **Upload a skill** file picker won't select it, rename
+  the `digest-sync.md` procedure. If the **Upload a skill** file picker won't select it, rename
   your copy to `.zip` — it is an ordinary zip archive and nothing inside changes. The Grok
   bundle stays `.zip`: Grok has no skill uploader, so there is no button for it to trigger.
 - **Don't install both bundles into one Claude account.** They share the inner folder name and
@@ -63,13 +68,13 @@ its own uploaded files, and its own custom instructions that override your globa
    [`skills/grok/ai-news-research/`](skills/grok/ai-news-research/) and
    [`skills/common/references/`](skills/common/references/).
 2. Create a Workspace (**Workspaces → Add New**), name it something like *AI news research*.
-3. Upload both files into it: **`SKILL.md`** and **`github-sync.md`**.
+3. Upload both files into it: **`SKILL.md`** and **`digest-sync.md`**.
 4. Put a short bootstrap in the Workspace's custom-instructions box:
 
    > For anything about recent AI developments — releases, papers, benchmarks, company news,
    > policy — follow the uploaded ai-news-research SKILL.md. It covers the shared digest, source
    > hierarchy, and how to verify X posts. The digest write procedure is in the uploaded
-   > github-sync.md.
+   > digest-sync.md.
 
 5. Use that Workspace for AI-news questions. Outside it, the instructions don't apply.
 
@@ -78,7 +83,7 @@ instructions box has a character limit in the low thousands and that `SKILL.md` 
 It won't fit, and truncating it silently drops the verification discipline — which is the part
 that matters. Uploaded files have no such limit.
 
-Note that the Grok copy refers to `github-sync.md` by filename, not by path. Workspace uploads
+Note that the Grok copy refers to `digest-sync.md` by filename, not by path. Workspace uploads
 have no directory structure, so there is no `references/` folder to speak of on that side.
 
 ---
@@ -88,7 +93,7 @@ have no directory structure, so there is no `references/` folder to speak of on 
 The skills fetch `digest.html` live, so **a digest update never requires reinstalling anything**.
 That's the whole reason it isn't bundled.
 
-You only need to reinstall when a `SKILL.md` or `github-sync.md` changes here. After editing
+You only need to reinstall when a `SKILL.md` or `digest-sync.md` changes here. After editing
 those, rebuild the bundles and re-upload:
 
 ```bash
